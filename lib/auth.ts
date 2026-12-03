@@ -8,7 +8,7 @@ export type Profile = {
   full_name: string;
   email: string;
   phone: string | null;
-  role: "admin" | "influencer";
+  role: "admin" | "editor" | "influencer";
   is_active: boolean;
   must_change_password: boolean;
 };
@@ -30,14 +30,14 @@ export const getProfile = cache(async (): Promise<Profile | null> => {
 });
 
 // Use at the top of a layout/page/action: returns the profile or redirects away.
-export async function requireRole(role: Profile["role"]) {
+export async function requireRole(...roles: Profile["role"][]) {
   const profile = await getProfile();
   if (!profile || !profile.is_active) redirect("/login");
   if (profile.must_change_password) redirect("/change-password");
-  if (profile.role !== role) redirect(homeFor(profile.role));
+  if (!roles.includes(profile.role)) redirect(homeFor(profile.role));
   return profile;
 }
 
 export function homeFor(role: Profile["role"]) {
-  return role === "admin" ? "/admin" : "/dashboard";
+  return role === "influencer" ? "/dashboard" : "/admin";
 }

@@ -2,6 +2,7 @@ import { ActionForm, SubmitButton } from "@/components/form";
 import { addComment } from "@/lib/actions/requests";
 import { STATUS, drivePreviewUrl, formatDate, type Status } from "@/lib/requests";
 import type { RequestDetail } from "@/lib/queries";
+import Link from "next/link";
 
 // Request page sections shared by the editor and creator views.
 
@@ -98,12 +99,12 @@ export function Deliveries({ r, emptyText }: { r: RequestDetail; emptyText: stri
   );
 }
 
-export function Conversation({ r, canRequestRevision }: { r: RequestDetail; canRequestRevision?: boolean }) {
+export function Conversation({ r }: { r: RequestDetail }) {
   return (
     <section aria-labelledby="talk-title" className="flex flex-col gap-4">
       <h2 id="talk-title" className="section-title">Conversation</h2>
       {r.comments.length === 0 ? (
-        <p className="text-muted">No messages yet. Questions about the brief go here.</p>
+        <p className="text-muted">{r.activityPage > 1 ? "No more messages on this page." : "No messages yet. Questions about the brief go here."}</p>
       ) : (
         <ol className="thread">
           {r.comments.map((c) => (
@@ -117,17 +118,24 @@ export function Conversation({ r, canRequestRevision }: { r: RequestDetail; canR
       <ActionForm action={addComment} className="flex flex-col gap-3">
         <input type="hidden" name="request_id" value={r.id} />
         <label className="field">
-          <span>{canRequestRevision ? "Message or change request" : "Message"}</span>
+          <span>Message</span>
           <textarea name="body" className="input" required maxLength={4000} />
         </label>
         <div className="flex flex-wrap gap-2">
-          <SubmitButton className="btn btn-quiet" name="intent" value="comment" pending="Sending…">Send message</SubmitButton>
-          {canRequestRevision && (
-            <SubmitButton className="btn btn-primary" name="intent" value="revision" pending="Sending…">Request changes</SubmitButton>
-          )}
+          <SubmitButton className="btn btn-quiet" pending="Sending…">Send message</SubmitButton>
         </div>
       </ActionForm>
     </section>
+  );
+}
+
+export function ActivityPages({ r, href }: { r: RequestDetail; href: string }) {
+  if (r.activityPage === 1 && !r.hasMoreActivity) return null;
+  return (
+    <nav aria-label="Conversation and history pages" className="flex flex-wrap items-center gap-2">
+      {r.activityPage > 1 && <Link href={`${href}?activity=${r.activityPage - 1}#talk-title`} className="btn btn-quiet">Newer activity</Link>}
+      {r.hasMoreActivity && <Link href={`${href}?activity=${r.activityPage + 1}#talk-title`} className="btn btn-quiet">Older activity</Link>}
+    </nav>
   );
 }
 

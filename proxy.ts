@@ -30,9 +30,6 @@ export async function proxy(request: NextRequest) {
   if (!data?.claims && !isLoginPage) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
-  if (data?.claims && isLoginPage) {
-    return NextResponse.redirect(new URL("/", request.url));
-  }
   return response;
 }
 

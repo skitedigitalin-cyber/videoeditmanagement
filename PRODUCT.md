@@ -13,7 +13,8 @@ Next.js (App Router) + TypeScript + Tailwind CSS, Supabase (Postgres, Auth, Row 
 ## Users
 
 - **Influencers / creators**: shoot raw footage, upload it to their own Google Drive, and need to hand it to an editor and get the finished cut back without chasing anyone on chat. They use the app on phone and laptop equally.
-- **Editors (admins)**: a small team at Skite Studio. They see every creator's requests, assign jobs among themselves, edit, and send back a Drive link to the finished video. Also on phone and laptop.
+- **Admins** manage accounts, see all requests, and assign work to editors or themselves.
+- **Editors** see their assigned requests, work through revisions, and deliver finished cuts. Both staff roles use the app on phone and laptop.
 
 ## Product Purpose
 
@@ -26,13 +27,13 @@ An internal tool, not a marketplace. Videos never touch the app: it tracks links
 ## Operating Context
 
 - Raw and final files live in Google Drive; the app stores links only. Link sharing permissions are a known friction point.
-- Accounts are created by an editor (email + temporary password); there is no public sign-up. Creators must change the password on first login.
-- Status flow: submitted → assigned → in progress → delivered → (revision requested → in progress → delivered)… → completed; cancelled from anywhere.
+- Accounts are created by an admin using email and a temporary password. Everyone changes their temporary password on first login.
+- Status flow: submitted → assigned → in progress → delivered → completed, with a revision loop from delivered back into editing. Creators can cancel a submitted request, and admins can cancel open requests or reopen closed requests with a reason.
 - Every delivery is kept as a version (v1, v2…).
 
 ## Capabilities and Constraints
 
-- Two roles: `admin` (editor) and `influencer` (creator). All editors see all requests; requests can be assigned to one editor.
+- Three roles: `admin`, `editor`, and `influencer` (creator). Each request has at most one assigned editor or admin.
 - Free tiers only (Supabase free, Vercel Hobby). Non-commercial/internal use.
 - Undecided: email notifications (planned for v2).
 

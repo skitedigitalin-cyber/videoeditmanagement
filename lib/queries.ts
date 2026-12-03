@@ -27,12 +27,14 @@ const GROUPS: Record<string, Status[]> = {
 
 export async function listRequests(f: ListFilter, me: { id: string }) {
   const supabase = await createClient();
-  const page = Math.max(1, Number(f.page) || 1);
+  const requestedPage = Number(f.page);
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? Math.min(requestedPage, 1000000) : 1;
 
   let query = supabase
     .from("video_requests")
     .select(ROW, { count: "exact" })
     .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
 
   if (f.status && GROUPS[f.status]) query = query.in("status", GROUPS[f.status]);
@@ -68,19 +70,30 @@ export type RequestDetail = {
   deadline: string | null;
   status: Status;
   created_at: string;
+  updated_at: string;
   assigned_editor_id: string | null;
   influencer: { full_name: string; email: string; phone: string | null } | null;
   editor: { full_name: string } | null;
   deliveries: { id: string; version: number; final_drive_link: string; notes: string | null; created_at: string; editor: { full_name: string } | null }[];
   comments: { id: string; body: string; created_at: string; author: { full_name: string; role: string } | null }[];
   history: { id: number; to_status: Status; changed_at: string; by: { full_name: string } | null }[];
+  activityPage: number;
+  hasMoreActivity: boolean;
 };
 
+const ACTIVITY_PAGE_SIZE = 20;
+
+export function activityPageFrom(value: string | string[] | undefined) {
+  const page = Number(typeof value === "string" ? value : undefined);
+  return Number.isSafeInteger(page) && page > 0 ? Math.min(page, 1000000) : 1;
+}
+
 // One round-trip for the whole request page. cache(): metadata + page share the same fetch.
-export const getRequest = cache(async (id: string): Promise<RequestDetail> => {
+export const getRequest = cache(async (id: string, activityPage = 1): Promise<RequestDetail> => {
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const supabase = await createClient();
-  const { data } = await supabase
+  const offset = (activityPage - 1) * ACTIVITY_PAGE_SIZE;
+  const { data, error } = await supabase
     .from("video_requests")
     .select(`*,
       influencer:profiles!video_requests_influencer_id_fkey(full_name, email, phone),
@@ -91,13 +104,25 @@ export const getRequest = cache(async (id: string): Promise<RequestDetail> => {
     .eq("id", id)
     .order("version", { referencedTable: "deliveries", ascending: false })
     // Embeds are ordered by their alias, not the table name.
-    .order("created_at", { referencedTable: "comments", ascending: true })
-    .order("changed_at", { referencedTable: "history", ascending: true })
+    .order("created_at", { referencedTable: "comments", ascending: false })
+    .order("id", { referencedTable: "comments", ascending: false })
+    .order("changed_at", { referencedTable: "history", ascending: false })
+    .order("id", { referencedTable: "history", ascending: false })
+    .range(offset, offset + ACTIVITY_PAGE_SIZE, { referencedTable: "comments" })
+    .range(offset, offset + ACTIVITY_PAGE_SIZE, { referencedTable: "history" })
     .maybeSingle();
 
   // RLS returns nothing for someone else's request: same as "doesn't exist".
+  if (error) throw new Error("Could not load this request.");
   if (!data) notFound();
-  return data as unknown as RequestDetail;
+  const request = data as unknown as Omit<RequestDetail, "activityPage" | "hasMoreActivity">;
+  return {
+    ...request,
+    comments: request.comments.slice(0, ACTIVITY_PAGE_SIZE),
+    history: request.history.slice(0, ACTIVITY_PAGE_SIZE),
+    activityPage,
+    hasMoreActivity: Math.max(request.comments.length, request.history.length) > ACTIVITY_PAGE_SIZE,
+  };
 });
 
 // Dashboard KPI cards. Head-only counts (no rows sent back) run in parallel; editors only (RLS).
@@ -120,7 +145,7 @@ export async function listEditors() {
   const { data } = await supabase
     .from("profiles")
     .select("id, full_name")
-    .eq("role", "admin")
+    .in("role", ["admin", "editor"])
     .eq("is_active", true)
     .order("full_name");
   return data ?? [];

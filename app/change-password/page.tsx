@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Choose a password" };
 
 export default async function ChangePasswordPage() {
   const profile = await getProfile();
-  if (!profile) redirect("/login");
+  if (!profile?.is_active) redirect("/login");
 
   return (
     <AuthFrame

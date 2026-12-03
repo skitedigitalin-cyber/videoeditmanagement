@@ -22,7 +22,7 @@ function Kpi({ label, value, note, tone }: { label: string; value: number; note:
 }
 
 export default async function AdminDashboard({ searchParams }: PageProps<"/admin">) {
-  const me = await requireRole("admin");
+  const me = await requireRole("admin", "editor");
   const sp = await searchParams;
   const filter = {
     status: typeof sp.status === "string" ? sp.status : undefined,
@@ -30,6 +30,27 @@ export default async function AdminDashboard({ searchParams }: PageProps<"/admin
     q: typeof sp.q === "string" ? sp.q.trim().slice(0, 100) : undefined,
     page: typeof sp.page === "string" ? sp.page : undefined,
   };
+  if (me.role === "editor") {
+    return (
+      <div className="flex flex-col gap-8">
+        <PageHeader label="Editor dashboard" title="My assignments" />
+        <RequestList
+          base="/admin"
+          filter={filter}
+          me={me}
+          showCreator
+          chips={[
+            { label: "All" },
+            { key: "editing", label: "Editing" },
+            { key: "review", label: "With creator" },
+            { key: "done", label: "Completed" },
+            { key: "cancelled", label: "Cancelled" },
+          ]}
+          empty={<EmptyState title="No assignments yet">Requests appear here when an admin assigns them to you.</EmptyState>}
+        />
+      </div>
+    );
+  }
   const k = await adminKpis();
 
   return (
