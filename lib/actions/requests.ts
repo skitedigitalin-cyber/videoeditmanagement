@@ -7,6 +7,40 @@ import { requireRole } from "@/lib/auth";
 import { STATUS, deliverySchema, requestSchema, type ActionState, type Status } from "@/lib/requests";
 import { z } from "zod";
 
+export async function archiveRequest(_: ActionState, form: FormData): Promise<ActionState> {
+  await requireRole("admin");
+  const id = z.uuid().safeParse(form.get("request_id"));
+  if (!id.success) return { error: "Task unavailable." };
+  const client = await createClient();
+  const { error } = await client.rpc("archive_request", {
+    p_id: id.data, p_restore: form.get("restore") === "true",
+  });
+  if (error) return { error: error.code === "P0001" ? error.message : "Could not update the archive. Check the database migrations." };
+  revalidatePath("/admin", "layout");
+  revalidatePath("/dashboard", "layout");
+  return { ok: form.get("restore") === "true" ? "Task restored." : "Task archived." };
+}
+
+export async function deleteRequest(_: ActionState, form: FormData): Promise<ActionState> {
+  await requireRole("admin");
+  const parsed = z.object({
+    request_id: z.uuid(),
+    number: z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+    confirmation: z.string(),
+  }).safeParse(Object.fromEntries(form));
+  if (!parsed.success || parsed.data.confirmation !== `SK-${String(parsed.data.number).padStart(4, "0")}`) {
+    return { error: "Type the task number exactly to confirm deletion." };
+  }
+  const client = await createClient();
+  const { error } = await client.rpc("delete_request", {
+    p_id: parsed.data.request_id, p_number: parsed.data.number,
+  });
+  if (error) return { error: error.code === "P0001" ? error.message : "Could not delete the task. Check that the latest database migration is applied." };
+  revalidatePath("/admin", "layout");
+  revalidatePath("/dashboard", "layout");
+  return { ok: "Task deleted." };
+}
+
 export async function createRequest(_: ActionState, form: FormData): Promise<ActionState> {
   const me = await requireRole("influencer");
   const parsed = requestSchema.safeParse(Object.fromEntries(form));

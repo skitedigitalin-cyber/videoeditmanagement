@@ -14,7 +14,7 @@ export async function RequestList({
 }: {
   base: string;
   filter: ListFilter;
-  me: { id: string };
+  me: { id: string; role?: string };
   chips: { key?: string; label: string }[];
   showCreator: boolean;
   empty: React.ReactNode;
@@ -26,7 +26,7 @@ export async function RequestList({
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <nav aria-label="Filter by status" className="scroll-row -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-          {chips.map((c) => (
+          {[...chips, { key: "archived", label: "Archived" }].map((c) => (
             <Link
               key={c.label}
               href={withParams(base, { ...keep, status: c.key })}
@@ -34,7 +34,7 @@ export async function RequestList({
               aria-current={(filter.status ?? undefined) === c.key ? "page" : undefined}
             >
               {c.label}
-              {c.key && <span className="num opacity-75">{counts[c.key as keyof typeof counts] ?? 0}</span>}
+              {c.key && c.key !== "archived" && <span className="num opacity-75">{counts[c.key as keyof typeof counts] ?? 0}</span>}
             </Link>
           ))}
         </nav>
@@ -57,7 +57,7 @@ export async function RequestList({
         )
       ) : (
         <>
-          <RequestTable rows={rows} hrefBase={`${base}/requests`} showCreator={showCreator} />
+          <RequestTable rows={rows} hrefBase={`${base}/requests`} showCreator={showCreator} canDelete={me.role === "admin"} />
           <Pager base={base} params={{ ...keep, status: filter.status }} page={page} total={total} pageSize={PAGE_SIZE} />
         </>
       )}

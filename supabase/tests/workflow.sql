@@ -141,4 +141,41 @@ set local role authenticated;
 select pg_temp.check_rule(exists (select 1 from public.video_requests
   where id = '20000000-0000-0000-0000-000000000001'), 'a password change unlocks assigned work');
 
+select pg_temp.must_reject($q$select public.delete_request(
+  '20000000-0000-0000-0000-000000000001', 1)$q$, 'Only an active admin%');
+select pg_temp.use_session('10000000-0000-0000-0000-000000000001');
+select pg_temp.must_reject($q$select public.delete_request(
+  '20000000-0000-0000-0000-000000000001', -1)$q$, 'Task confirmation%');
+select pg_temp.must_reject($q$select public.delete_request(
+  '20000000-0000-0000-0000-000000000001',
+  (select number from public.video_requests where id = '20000000-0000-0000-0000-000000000001'))$q$,
+  'Cancel or complete%');
+select pg_temp.must_reject($q$select public.archive_request(
+  '20000000-0000-0000-0000-000000000001')$q$, 'Complete or cancel%');
+select public.advance_request('20000000-0000-0000-0000-000000000001', 'cancel', 'assigned',
+  p_note => 'No further work required.');
+select public.archive_request('20000000-0000-0000-0000-000000000001');
+select pg_temp.check_rule((select archived_at is not null from public.video_requests
+  where id = '20000000-0000-0000-0000-000000000001'), 'cancelled task archived');
+select pg_temp.must_reject($q$select public.advance_request(
+  '20000000-0000-0000-0000-000000000001', 'reopen', 'cancelled', p_note => 'Try again')$q$,
+  'Restore the task%');
+select public.archive_request('20000000-0000-0000-0000-000000000001', true);
+select pg_temp.check_rule((select archived_at is null from public.video_requests
+  where id = '20000000-0000-0000-0000-000000000001'), 'archived task restored');
+select public.archive_request('20000000-0000-0000-0000-000000000001');
+select public.delete_request('20000000-0000-0000-0000-000000000001',
+  (select number from public.video_requests where id = '20000000-0000-0000-0000-000000000001'));
+select pg_temp.check_rule(not exists (select 1 from public.video_requests
+  where id = '20000000-0000-0000-0000-000000000001'), 'task removed');
+reset role;
+select pg_temp.check_rule(not exists (select 1 from public.deliveries
+  where request_id = '20000000-0000-0000-0000-000000000001'), 'delivery records removed');
+select pg_temp.check_rule(not exists (select 1 from public.request_comments
+  where request_id = '20000000-0000-0000-0000-000000000001'), 'comments removed');
+select pg_temp.check_rule(not exists (select 1 from public.status_history
+  where request_id = '20000000-0000-0000-0000-000000000001'), 'history removed');
+select pg_temp.check_rule(exists (select 1 from private.audit_events
+  where target_id = '20000000-0000-0000-0000-000000000001' and event = 'request.delete'),
+  'deletion audit retained');
 rollback;

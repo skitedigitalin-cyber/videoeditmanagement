@@ -7,7 +7,8 @@ import type { Status } from "@/lib/requests";
 
 // All reads go through the user's own client, so RLS decides what comes back.
 // Two FKs point at profiles, so embeds name the FK they follow.
-const ROW = `id, number, title, status, deadline,
+const ROW = `id, number, title, status, deadline, archived_at,
+  can_delete_directly,
   influencer:profiles!video_requests_influencer_id_fkey(full_name),
   editor:profiles!video_requests_assigned_editor_id_fkey(full_name)`;
 
@@ -38,6 +39,7 @@ export async function listRequests(f: ListFilter, me: { id: string }) {
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
 
   if (f.status && GROUPS[f.status]) query = query.in("status", GROUPS[f.status]);
+  query = f.status === "archived" ? query.not("archived_at", "is", null) : query.is("archived_at", null);
   if (f.mine) query = query.eq("assigned_editor_id", me.id);
   // shortcut: plain ILIKE scan on title; add a pg_trgm index if requests pass ~50k.
   if (f.q) query = query.ilike("title", `%${f.q.replace(/[%_]/g, "")}%`);
@@ -69,6 +71,7 @@ export type RequestDetail = {
   reference_links: string | null;
   deadline: string | null;
   status: Status;
+  archived_at: string | null;
   created_at: string;
   updated_at: string;
   assigned_editor_id: string | null;
@@ -133,8 +136,8 @@ export async function adminKpis() {
 
   const [creators, videos, thisMonth, counts] = await Promise.all([
     count(supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "influencer").eq("is_active", true)),
-    count(supabase.from("video_requests").select("id", { count: "exact", head: true }).neq("status", "cancelled")),
-    count(supabase.from("video_requests").select("id", { count: "exact", head: true }).gte("created_at", monthStart)),
+    count(supabase.from("video_requests").select("id", { count: "exact", head: true }).is("archived_at", null).neq("status", "cancelled")),
+    count(supabase.from("video_requests").select("id", { count: "exact", head: true }).is("archived_at", null).gte("created_at", monthStart)),
     chipCounts(),
   ]);
   return { creators, videos, thisMonth, unassigned: counts.unassigned, editing: counts.editing, delivered: counts.review + counts.done, review: counts.review };

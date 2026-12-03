@@ -94,7 +94,8 @@ export default async function AdminRequestPage({ params, searchParams }: PagePro
               {r.deliveries.length ? "Waiting for the creator to approve the cut or request changes." : "This request has no cut on record. Ask an admin to review its status."}
             </p>
           )}
-          {isAdmin && (closed
+          {r.archived_at && <p className="notice notice-ok">Archived. Restore this task from the Archived list before reopening it.</p>}
+          {isAdmin && !r.archived_at && (closed
             ? <ReasonAction r={r} intent="reopen" label="Reopen request" />
             : <ReasonAction r={r} intent="cancel" label="Cancel request" />)}
 

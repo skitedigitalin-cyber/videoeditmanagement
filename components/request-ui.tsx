@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { DeleteRequest } from "@/components/delete-request";
+import { ActionForm, SubmitButton } from "@/components/form";
+import { archiveRequest } from "@/lib/actions/requests";
 import { STATUS, STATUS_STEPS, formatDate, requestNo, type Status } from "@/lib/requests";
 
 // Shared pieces used by both the editor and creator screens.
@@ -8,6 +11,8 @@ export type RequestRow = {
   number: number;
   title: string;
   status: Status;
+  archived_at: string | null;
+  can_delete_directly?: boolean;
   deadline: string | null;
   influencer: { full_name: string } | null;
   editor: { full_name: string } | null;
@@ -77,7 +82,7 @@ export function ProgressSteps({ status }: { status: Status }) {
 const isOverdue = (r: RequestRow) =>
   r.deadline && !["delivered", "completed", "cancelled"].includes(r.status) && new Date(r.deadline) < new Date(new Date().toDateString());
 
-export function RequestTable({ rows, hrefBase, showCreator }: { rows: RequestRow[]; hrefBase: string; showCreator: boolean }) {
+export function RequestTable({ rows, hrefBase, showCreator, canDelete = false }: { rows: RequestRow[]; hrefBase: string; showCreator: boolean; canDelete?: boolean }) {
   return (
     <div className="panel overflow-hidden">
       <table className="table">
@@ -89,6 +94,7 @@ export function RequestTable({ rows, hrefBase, showCreator }: { rows: RequestRow
             <th scope="col" className="hidden md:table-cell">Editor</th>
             <th scope="col" className="hidden md:table-cell">Expected</th>
             <th scope="col">Status</th>
+            {canDelete && <th scope="col">Actions</th>}
           </tr>
         </thead>
         <tbody>
@@ -109,6 +115,18 @@ export function RequestTable({ rows, hrefBase, showCreator }: { rows: RequestRow
                 {isOverdue(r) && <span className="block text-sm">Overdue</span>}
               </td>
               <td><StatusPill status={r.status} /></td>
+              {canDelete && <td className="relative z-10">
+                <div className="flex flex-col items-start gap-3">
+                  {(r.status === "completed" || r.status === "cancelled") && (
+                    <ActionForm action={archiveRequest} className="flex flex-col gap-3">
+                      <input type="hidden" name="request_id" value={r.id} />
+                      <input type="hidden" name="restore" value={r.archived_at ? "true" : "false"} />
+                      <SubmitButton className="btn btn-quiet">{r.archived_at ? "Restore" : "Archive"}</SubmitButton>
+                    </ActionForm>
+                  )}
+                  {(r.archived_at || r.can_delete_directly) && <DeleteRequest id={r.id} number={r.number} title={r.title} />}
+                </div>
+              </td>}
             </tr>
           ))}
         </tbody>
