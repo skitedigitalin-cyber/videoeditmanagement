@@ -87,7 +87,7 @@ export function RequestTable({ rows, hrefBase, showCreator }: { rows: RequestRow
             <th scope="col">Title</th>
             {showCreator && <th scope="col" className="hidden md:table-cell">Creator</th>}
             <th scope="col" className="hidden md:table-cell">Editor</th>
-            <th scope="col" className="hidden md:table-cell">Due</th>
+            <th scope="col" className="hidden md:table-cell">Expected</th>
             <th scope="col">Status</th>
           </tr>
         </thead>
@@ -99,7 +99,7 @@ export function RequestTable({ rows, hrefBase, showCreator }: { rows: RequestRow
                 <Link href={`${hrefBase}/${r.id}`} className="row-link row-title">{r.title}</Link>
                 {/* On phones the hidden columns fold into one line under the title. */}
                 <span className="mt-1 block text-sm text-muted md:hidden">
-                  {[showCreator && r.influencer?.full_name, r.deadline && `Due ${formatDate(r.deadline)}`].filter(Boolean).join(", ")}
+                  {[showCreator && r.influencer?.full_name, r.deadline && `Expected ${formatDate(r.deadline)}`].filter(Boolean).join(", ")}
                 </span>
               </td>
               {showCreator && <td className="hidden md:table-cell">{r.influencer?.full_name ?? "—"}</td>}
