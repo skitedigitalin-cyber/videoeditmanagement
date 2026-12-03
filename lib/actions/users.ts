@@ -26,11 +26,13 @@ const accountSchema = z.object({
 
 export async function createUser(_: ActionState, form: FormData): Promise<ActionState> {
   const me = await requireRole("admin");
-  const parsed = accountSchema.safeParse(Object.fromEntries(form));
+  const parsed = accountSchema.extend({
+    password: z.string().min(10, "Use at least 10 characters for the password.").max(128),
+  }).safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const { full_name, email, phone, role } = parsed.data;
 
-  const password = tempPassword();
+  const password = parsed.data.password;
   // The DB trigger creates the profile from this metadata. Role goes in app_metadata,
   // which users can't edit themselves.
   const { error } = await createAdminClient().auth.admin.createUser({
@@ -45,7 +47,23 @@ export async function createUser(_: ActionState, form: FormData): Promise<Action
   }
 
   revalidatePath("/admin/users");
-  return { ok: `${full_name} can now log in with ${email} and temporary password: ${password}` };
+  return { ok: `${full_name} can now log in with ${email} and the password you entered. They must change it on first login.` };
+}
+
+export async function removeUser(_: ActionState, form: FormData): Promise<ActionState> {
+  const me = await requireRole("admin");
+  const userId = z.uuid().safeParse(form.get("user_id"));
+  if (!userId.success || userId.data === me.id) return { error: "Choose an editor or creator account." };
+  const client = createAdminClient();
+  const { data: target, error: lookupError } = await client.from("profiles")
+    .select("role, email").eq("id", userId.data).single();
+  if (lookupError || !target || target.role === "admin") return { error: "Choose an editor or creator account." };
+  if (form.get("confirm_email") !== target.email) return { error: "Type the account email to confirm removal." };
+  // Foreign keys reject deletion when the account owns requests or appears in history.
+  const { error } = await client.auth.admin.deleteUser(userId.data);
+  if (error) return { error: "Could not remove this account. Accounts linked to requests or history must be switched off instead." };
+  revalidatePath("/admin", "layout");
+  return { ok: "Account removed." };
 }
 
 function accountError(code: string | undefined, fallback: string) {

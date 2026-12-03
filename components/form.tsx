@@ -21,8 +21,8 @@ export function ActionForm({
   return (
     <form action={formAction} className={className}>
       {children}
-      {state?.error && <p role="alert" className="notice notice-error">{state.error}</p>}
-      {state?.ok && <p role="status" className="notice notice-ok">{state.ok}</p>}
+      {state?.error && <p role="alert" className="notice notice-error w-full min-w-0 col-span-full">{state.error}</p>}
+      {state?.ok && <p role="status" className="notice notice-ok w-full min-w-0 col-span-full">{state.ok}</p>}
     </form>
   );
 }

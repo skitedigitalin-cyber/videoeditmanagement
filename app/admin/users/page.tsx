@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ActionForm, SubmitButton } from "@/components/form";
-import { createUser, editUser, resetPassword, setActive } from "@/lib/actions/users";
+import { createUser, editUser, removeUser, resetPassword, setActive } from "@/lib/actions/users";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/requests";
@@ -32,7 +32,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
       <section className="panel flex flex-col gap-4 p-4 md:p-6" aria-labelledby="add-title">
         <div>
           <h2 id="add-title" className="section-title">Add a person</h2>
-          <p className="text-muted">We make a temporary password. Send it to them privately; they pick their own on first login.</p>
+          <p className="text-muted">Choose their temporary password and share it privately. They change it on first login.</p>
         </div>
         <ActionForm action={createUser} className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <label className="field">
@@ -55,6 +55,11 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
             </select>
           </label>
           <div className="md:col-span-2">
+            <label className="field mb-4">
+              <span>Temporary password</span>
+              <input name="password" type="password" className="input" autoComplete="new-password" minLength={10} maxLength={128} required />
+              <small>At least 10 characters.</small>
+            </label>
             <SubmitButton pending="Adding…">Add person</SubmitButton>
           </div>
         </ActionForm>
@@ -64,7 +69,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
         <h2 id="people-title" className="section-title">Everyone</h2>
         <ul className="panel divide-y divide-rule">
           {(people ?? []).map((p) => (
-            <li key={p.id} className="flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between">
+            <li key={p.id} className="flex flex-col gap-6 p-5 md:p-8">
               <div className="min-w-0">
                 <p className="font-semibold">
                   <span className={p.is_active ? "" : "text-muted line-through"}>{p.full_name}</span>
@@ -80,11 +85,11 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
                 </p>
               </div>
               {p.id !== me.id && (
-                <div className="flex flex-col gap-2 md:items-end">
+                <div className="flex min-w-0 flex-col gap-6">
                   {p.role !== "admin" && (
-                    <details className="w-full">
+                    <details className="w-full rounded-xl border border-rule p-4 md:p-5">
                       <summary className="cursor-pointer font-semibold">Edit details</summary>
-                      <ActionForm action={editUser} className="mt-3 flex flex-col gap-3">
+                      <ActionForm action={editUser} className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2">
                         <input type="hidden" name="user_id" value={p.id} />
                         <label className="field">
                           <span>Full name</span>
@@ -106,16 +111,18 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
                             <option value="editor">Editor</option>
                           </select>
                         </label>
-                        <SubmitButton pending="Saving…">Save details</SubmitButton>
+                        <div className="md:col-span-2">
+                          <SubmitButton pending="Saving…">Save details</SubmitButton>
+                        </div>
                       </ActionForm>
                     </details>
                   )}
-                  <div className="flex flex-wrap gap-2">
-                    {p.role !== "admin" && <ActionForm action={resetPassword}>
+                  <div className="grid grid-cols-1 gap-6 border-t border-rule pt-6 md:grid-cols-2">
+                    {p.role !== "admin" && <ActionForm action={resetPassword} className="flex min-w-0 flex-col items-start gap-4">
                       <input type="hidden" name="user_id" value={p.id} />
                       <SubmitButton className="btn btn-quiet" pending="Resetting…">Reset password</SubmitButton>
                     </ActionForm>}
-                    <ActionForm action={setActive}>
+                    <ActionForm action={setActive} className="flex min-w-0 flex-col items-start gap-4">
                       <input type="hidden" name="user_id" value={p.id} />
                       <input type="hidden" name="active" value={String(!p.is_active)} />
                       <SubmitButton className={p.is_active ? "btn btn-danger" : "btn btn-quiet"} pending="Saving…">
@@ -123,6 +130,20 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
                       </SubmitButton>
                     </ActionForm>
                   </div>
+                  {p.role !== "admin" && (
+                    <details className="w-full border-t border-rule pt-5">
+                      <summary className="cursor-pointer text-sm text-red-600">Remove account</summary>
+                      <ActionForm action={removeUser} className="mt-4 flex max-w-xl flex-col items-start gap-4">
+                        <input type="hidden" name="user_id" value={p.id} />
+                        <p className="text-sm text-muted">Permanently removes an unused login. Accounts linked to requests or history must be switched off to preserve records.</p>
+                        <label className="field">
+                          <span>Type {p.email} to confirm</span>
+                          <input name="confirm_email" type="email" className="input" autoComplete="off" required />
+                        </label>
+                        <SubmitButton className="btn btn-danger" pending="Removing…">Permanently remove account</SubmitButton>
+                      </ActionForm>
+                    </details>
+                  )}
                 </div>
               )}
             </li>
