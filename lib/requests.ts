@@ -18,11 +18,25 @@ export const STATUS_STEPS: Status[] = ["submitted", "assigned", "in_progress", "
 // SK-0142: the short handle people say out loud.
 export const requestNo = (n: number) => `SK-${String(n).padStart(4, "0")}`;
 
+// Links copied out of Google Docs/Gmail come wrapped as google.com/url?q=<real link>.
+// Pull the real Drive link out so people can paste whatever they copied.
+function unwrapGoogleRedirect(v: unknown) {
+  if (typeof v !== "string") return v;
+  const s = v.trim();
+  try {
+    const u = new URL(s);
+    if (/(^|\.)google\.[a-z.]+$/i.test(u.hostname) && u.pathname === "/url") {
+      return u.searchParams.get("q") ?? u.searchParams.get("url") ?? s;
+    }
+  } catch {} // not a URL: let the regex below give the friendly error
+  return s;
+}
+
 // Same rule as the DB check constraint, so the user sees the error before the round-trip.
-const driveLink = z
-  .string()
-  .trim()
-  .regex(/^https:\/\/(drive|docs)\.google\.com\//i, "Paste a Google Drive link (https://drive.google.com/…)");
+const driveLink = z.preprocess(
+  unwrapGoogleRedirect,
+  z.string().regex(/^https:\/\/(drive|docs)\.google\.com\//i, "Paste a Google Drive link (https://drive.google.com/…)"),
+);
 
 // Empty form fields arrive as "", store them as NULL.
 const optional = (max: number) =>
