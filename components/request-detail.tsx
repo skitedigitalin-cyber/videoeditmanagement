@@ -21,7 +21,7 @@ export function Brief({ r }: { r: RequestDetail }) {
   const facts: [string, React.ReactNode][] = [
     ["Creator", r.influencer?.full_name ?? "—"],
     ["Editor", r.editor?.full_name ?? "Not assigned yet"],
-    ["Expected", formatDate(r.deadline)],
+    ["Due", formatDate(r.deadline)],
     ["Length", r.target_duration ?? "—"],
     ["Platform", r.platform ?? "—"],
     ["Filed", formatDate(r.created_at)],

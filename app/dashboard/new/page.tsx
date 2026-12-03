@@ -67,7 +67,7 @@ export default function NewRequestPage() {
           <textarea name="reference_links" className="input" maxLength={2000} placeholder="Reels or videos you like the edit of, one per line." />
         </label>
         <label className="field sm:max-w-xs">
-          <span>Expected date (optional)</span>
+          <span>Needed by (optional)</span>
           <input name="deadline" type="date" className="input" />
         </label>
 
